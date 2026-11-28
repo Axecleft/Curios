@@ -75,7 +75,17 @@ export class SpellPicker {
     const idx = await this.api.spells.index();
     const uniq = (map) => { const seen = new Set(), out = []; for (const [, hits] of map) { const h = hits[0]; if (!seen.has(h)) { seen.add(h); out.push(h); } } return out; };
     const all = { spells: uniq(idx.spells), powers: uniq(idx.powers) };
-    const classes = [...new Set(all.spells.flatMap((h) => h.facts.classes.map(([c]) => c)))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    // Class names as the world shows them ("Wizard" -> "Magicien" with Babele), from the classes compendiums' translations
+    const shownClass = new Map();
+    try {
+      const T = globalThis.AxecleftTools;
+      if (T?.enIndex && globalThis.game?.babele) for (const p of game.packs ?? []) {
+        if (p.documentName !== "Item" || !/class/i.test(p.collection) || /abilit|feature/i.test(p.collection)) continue;
+        for (const e of await T.enIndex(p)) if (e.display && e.display !== e.name) shownClass.set(normName(e.name), e.display);
+      }
+    } catch (e) { /* English names, or the module's own translation below */ }
+    const showClass = (c) => shownClass.get(normName(c)) ?? t(c);
+    const classes = [...new Set(all.spells.flatMap((h) => h.facts.classes.map(([c]) => c)))].filter(Boolean).sort((a, b) => showClass(a).localeCompare(showClass(b)));
     let picked = null; // the hit chosen in the list
     let open = new Set(); // levels whose group is open
 
@@ -87,7 +97,7 @@ export class SpellPicker {
       const o = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
       if (isPower(s)) sel.innerHTML = o("psionic", t("Psionic powers"));
       else sel.innerHTML = o("", t({ book: /*t*/"The spellbook class", scroll: /*t*/"By the scroll type" }[s.kind] ?? /*t*/"Lowest level (SRD prices)")) + o("arcane", t("Arcane")) + o("divine", t("Divine"))
-        + `<optgroup label="${H("Class")}">${classes.map((c) => o(`class:${c}`, t(c))).join("")}</optgroup>`;
+        + `<optgroup label="${H("Class")}">${classes.map((c) => o(`class:${c}`, showClass(c))).join("")}</optgroup>`;
       if ([...sel.options].some((x) => x.value === keep)) sel.value = keep;
     };
     /** A spell's level on the chosen list (null: not on it). */

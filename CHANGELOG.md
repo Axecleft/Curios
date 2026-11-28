@@ -1,4 +1,10 @@
 # Axecleft's Curios — changelog
+## 1.14.9.35
+
+- **Common Buffs curses no longer deafen.** All 60 curses in the Common Buffs compendium carried a leftover "Deafend" / "Remove Deafend" special action from the template they were built on, so turning one on made its bearer deaf. Both are removed. Curses already copied into a world or onto an actor keep the old actions: drag them in again from the compendium, or delete the two special actions on the buff's Advanced tab. Reported by Gilgalad.
+- **Spell picker: class names in the world's language.** In the crafting window's spell list choice, the classes now show as the classes compendium names them (Magicien, Ensorceleur… with a Babele translation), not in English. Reported by Gilgalad.
+- Ships Axecleft's Tools 9.75: no more `InteractionLayer` deprecation warning at Foundry startup. Reported by Gilgalad.
+
 ## 1.14.9.34
 
 - **Merchants that take one currency** (Axecleft's Shop 1.40, suggested by Seph): in a merchant's GM shop settings, **Coins it takes** can be any coins, the standard coins only, or one of D35E's custom currencies (such as *Minted Geld*). With a custom currency, prices show and are paid in whole coins of it, and what the merchant buys he pays in it too. See MERCHANT-GENERATOR-CHANGELOG.md.
