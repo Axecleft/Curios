@@ -123,6 +123,31 @@ export class CuriosSpells {
     return best;
   }
 
+  /**
+   * SRD spells: the ones D35E's own compendiums have (by English name; a copy elsewhere, as in Axecleft's Shared Data,
+   * counts as SRD too). Everything else in the sources is non-SRD: a rare find.
+   */
+  async srdNames() {
+    const idx = await this.index();
+    if (idx.srd) return idx.srd;
+    const srd = new Set();
+    for (const map of [idx.spells, idx.powers]) for (const hits of map.values()) for (const h of hits) if (String(h.pack).startsWith("D35E.")) srd.add(normName(h.name));
+    // D35E's Spells compendium not among the sources: its own index (English names where Babele gives them)
+    if (!srd.size) {
+      for (const id of ["D35E.spells", "D35E.powers"]) {
+        const p = game.packs.get(id);
+        if (!p) continue;
+        try { for (const e of await p.getIndex()) srd.add(normName(globalThis.AxecleftTools?.enName?.(e) ?? e.name)); } catch (e) { /* none */ }
+      }
+    }
+    return (idx.srd = srd);
+  }
+  /** The spells (or powers) of a level that are SRD, or rare (non-SRD); for a potion, never a personal one. */
+  async ofLevelBy(level, list, { rare = false, kind = null } = {}) {
+    const srd = await this.srdNames();
+    return (await this.ofLevel(level, list)).filter((h) => srd.has(normName(h.name)) !== rare && !(kind === "potion" && h.facts.personal));
+  }
+
   /** Every spell or power of a level for a list ("arcane" | "divine" | "psionic"): [{ name, pack, id, facts }]. */
   async ofLevel(level, list) {
     const idx = await this.index();

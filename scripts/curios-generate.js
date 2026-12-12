@@ -163,7 +163,8 @@ export class CuriosGenerator {
   }
 
   /** One random item for a Treasure Generator category. Returns [{ name, data, summary }]. */
-  async generate(category, { grade = "minor", tags = [], unidentified = true, epic = false, light = null, intel = null, exclude = null } = {}) {
+  async generate(category, { grade = "minor", tags = [], unidentified = true, epic = false, light = null, intel = null, exclude = null, merchant = false } = {}) {
+    this.ctx = merchant ? "merchants" : "treasure"; // Rare spells: the merchant or the treasure share
     // grade "epic" (Treasure Generator 9.9): the SRD epic tables; only while Epic items is on, and only for rings, rods, staffs and wondrous items
     if (grade === "epic") {
       if (T()?.rules?.()?.epic !== true) return [];
@@ -185,6 +186,16 @@ export class CuriosGenerator {
     return [await this.rollFixed(category, grade, { unidentified, light, intel })];
   }
 
+  /** Rare spells (Treasure Generator 9.9991): this roll's spell comes from the non-SRD spell sources. */
+  rareRoll() { return !!T()?.rareSpellRoll?.(this.ctx ?? "treasure"); }
+  /** A non-SRD spell of a level for a kind (any list for potions and wands), or null. */
+  async rareHit(level, kind, list = null) {
+    const lists = list ? [list] : ["arcane", "divine"];
+    const seen = new Set(), pool = [];
+    for (const l of lists) for (const h of await this.spells.ofLevelBy(level, l, { rare: true, kind })) if (!seen.has(h)) { seen.add(h); pool.push(h); }
+    return pool.length ? pick(pool) : null;
+  }
+
   /** Potion or wand by the SRD table. */
   async rollSpellItem(kind, grade, { unidentified }) {
     const rows = this.t[kind === "potion" ? "potions" : "wands"];
@@ -196,10 +207,25 @@ export class CuriosGenerator {
       if (!spell) continue;
       try {
         const m = await this.spells.make({ name: spell, kind, cl: row.cl || null, unidentified, force: true });
+        // Rare spells: a non-SRD spell of the same level instead of the table's
+        if (this.rareRoll()) {
+          const hit = await this.rareHit(m.level, kind);
+          if (hit) {
+            try {
+              const r = await this.spells.make({ hit, kind, unidentified, force: true });
+              if (kind === "wand") maybeHint(r.data);
+              return { name: r.name, data: r.data, summary: `${t(KINDS[kind].label)}, ${gp(r.price)} ${t("(rare spell)")}` };
+            } catch (err) { console.warn(`${MOD} | rare ${kind} of ${hit.name}: ${err.message}`); }
+          }
+        }
         // Keep what the table adds to the spell's name: "+2" (barkskin), "fire 10" (resist energy)
         const extra = sub ? sub.label : row.name.replace(/^(potion|oil|wand) of\s*/i, "").slice(spell.length).trim();
         if (extra && normName(extra) !== normName(spell) && !/^[a-z]+ of$/i.test(extra)) {
-          const tag = /^[+]/.test(extra) ? ` ${extra}` : ` (${extra})`;
+          // The table's words in the world's language: "(fire)" → "(feu)", the number kept ("fire 10" → "feu 10")
+          const tagWord = (w) => { const k = `(${w})`, v = t(k); return v === k ? w : String(v).replace(/^\((.*)\)$/, "$1"); };
+          const num = extra.match(/^(.*?)\s+(\d+)$/);
+          const shown = /^[+]/.test(extra) ? extra : num ? `${tagWord(num[1])} ${num[2]}` : tagWord(extra);
+          const tag = /^[+]/.test(extra) ? ` ${shown}` : ` (${shown})`;
           m.data.name = m.data.name.replace(/( \((?:CL|ML) \d+\))?$/, `${tag}$1`);
           if (m.data.system?.identified === false) m.data.system.identifiedName = m.data.name;
           m.name = m.data.name;
@@ -225,6 +251,11 @@ export class CuriosGenerator {
         const row = list ? inD(list, d100()) : null;
         const name = row ? (row.spell ?? pick(row.choices ?? [])) : null;
         if (!name) continue;
+        // Rare spells: a non-SRD spell of the same level and list instead of the table's
+        if (this.rareRoll()) {
+          const hit = await this.rareHit(lv.level, "scroll", type);
+          if (hit) { try { made.push(await this.spells.make({ hit, kind: "scroll", list: type, force: true })); break; } catch (err) { /* the table's spell */ } }
+        }
         try { made.push(await this.spells.make({ name, kind: "scroll", list: type, force: true })); break; }
         catch (err) { missing.push(name); }
       }
@@ -256,7 +287,10 @@ export class CuriosGenerator {
       for (let guard = 0; guard < 12; guard++) {
         const L = pickLevel();
         const base = 5 + Math.floor(Math.random() * 5); // a 5th- to 9th-level spell
-        const spells = await this.spells.ofLevel(base, type);
+        // SRD spells, or a rare (non-SRD) one now and then; any spell when one side has none
+        const rare = this.rareRoll();
+        let spells = await this.spells.ofLevelBy(base, type, { rare });
+        if (!spells.length) spells = await this.spells.ofLevel(base, type);
         if (!spells.length) continue;
         const hit = pick(spells);
         let from = base;

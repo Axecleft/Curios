@@ -4,7 +4,7 @@
  * Potions, scrolls, wands, rings, rods, staffs and wondrous items for the D35E system, and the psionic
  * equivalents (psionic tattoos, power stones, dorjes, universal items, cognizance crystals and psicrowns). Supplies the shared Treasure and
  * Merchant Generators, adds the Curios tab (the Workshop) to the Treasure Generator, and runs master items:
- * multi-spell scrolls, multi-power stones and spellbooks.
+ * multi-spell scrolls, multi-power stones and spellbooks. 1.14.11: scribing a scroll into a spellbook; rare (non-SRD) spells.
  *
  * Macros:
  *   const C = game.modules.get("axeclefts-curios").api;
@@ -23,6 +23,7 @@ import { registerPearlHooks, PEARL_SETTINGS } from "./curios-pearls.js";
 import { registerWorkshop } from "./curios-workshop.js";
 import { registerCuriosCrafting } from "./curios-craft.js";
 import { CuriosIntelligence } from "./curios-intelligent.js";
+import { registerScribeHooks } from "./curios-scribe.js";
 
 const { MOD, normName } = D;
 const T = globalThis.AxecleftTreasure;
@@ -91,7 +92,7 @@ if (T?.registerSourceKind) {
     async roll({ category, grade, tags = [], merchant = false, epic = false, exclude = null }) {
       await api.loaded;
       if (!api.generator) throw new Error(D.t("curios.json did not load"));
-      return api.generator.generate(category, { grade: grade ?? "minor", tags, unidentified: !merchant, epic, exclude });
+      return api.generator.generate(category, { grade: grade ?? "minor", tags, unidentified: !merchant, epic, exclude, merchant });
     },
   });
   registerWorkshop(api);
@@ -108,6 +109,7 @@ registerLinkHooks(api);
 registerPsionicHooks(api); // cognizance crystals and psicrowns
 registerPearlHooks(api); // pearls of power
 registerCuriosCrafting(api); // the shared Crafting window: scrolls, potions, wands and the psionic ones
+registerScribeHooks(api); // scribe a scroll's spell into a spellbook (1.14.11)
 
 Hooks.once("init", () => {
   game.modules.get(MOD).api = api;
