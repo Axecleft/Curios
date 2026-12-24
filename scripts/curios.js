@@ -82,7 +82,7 @@ if (T?.registerSourceKind) {
   T.registerSourceKind({
     module: MOD, key: "powers", label: /*t*/"Psionic powers",
     hint: /*t*/"Powers that psionic tattoos, power stones and dorjes are made from. D35E's Powers compendium and any compendium of powers.",
-    match: (label) => /\bpowers?\b/i.test(label) && !/intelligent/i.test(label),
+    match: (label) => /\bpowers?\b/i.test(label) && !/intelligent|legacy/i.test(label), // not D35E 3.2's "Legacy Powers (3.0)"
     accept: (e) => e.type === "spell" && e.system?.isPower === true,
     fields: ["system.level", "system.learnedAt", "system.isPower", "system.range.units", "system.school", "system.target"],
   });

@@ -4,6 +4,8 @@
  * Potions, scrolls and wands from any spell; multi-spell scrolls and spellbooks; psionic tattoos, power stones
  * and dorjes, cognizance crystals and psicrowns (while Psionics is on); a specific ring, rod, staff or wondrous item by name (epic ones while
  * Epic items is on); or a random item by category and grade. The GM's highest potion level lives here.
+ * 1.14.9.37: One for each spell: potions, single-spell scrolls, wands, tattoos, single-power stones and dorjes, one for
+ * every spell (or power) listed, in one go (suggested by Seph).
  */
 import * as D from "./curios-d35e.js";
 import { makeMaster, makeBook } from "./curios-links.js";
@@ -12,6 +14,8 @@ import { maybeLight } from "./curios-light.js";
 import { makeCrystal, makeCrown, customCrown, CRYSTAL_SIZES, crystalPrice } from "./curios-psionic.js";
 import { SpellPicker, parseSpellBox } from "./curios-picker.js";
 import { METAMAGIC } from "./curios-consumables.js";
+/** The kinds that hold one spell or power (One for each spell makes one of these per line). */
+const SINGLE = ["potion", "scroll", "wand", "tattoo", "powerstone", "dorje"];
 
 const T = () => globalThis.AxecleftTreasure;
 
@@ -69,6 +73,7 @@ export class CuriosWorkshop {
       <div class="form-group">${L("Make")}<select name="cw.make">${makes.map(([k, l]) => opt(k, t(l), make)).join("")}</select></div>
       <div class="form-group" style="flex-direction:column;align-items:stretch;gap:2px" data-cw="spells"><label data-cw-label>${H("Spells")}</label><textarea name="cw.spells" rows="4" style="width:100%;flex:none;min-height:5.5em;resize:vertical;font-family:inherit" placeholder="${H("One per line. Add @ and a caster level to raise it: Fireball @10")}">${esc(recall("spells", ""))}</textarea></div>
       <div data-cw="spells">${this.picker.html()}</div>
+      <div class="form-group" data-cw="each">${L("Several")}<label class="atg-cb" style="flex:1"><input type="checkbox" name="cw.each" ${recall("each", "0") === "1" ? "checked" : ""}> ${H("One for each spell or power listed (a separate item for each)")}</label></div>
       <div class="form-group" data-cw="list">${L("Scroll type")}<select name="cw.list">${opt("", t("Arcane if the spell is arcane, else divine"), recall("list", ""))}${opt("arcane", t("Arcane"), recall("list", ""))}${opt("divine", t("Divine"), recall("list", ""))}</select></div>
       <div class="form-group" data-cw="cl">${L("Caster level")}<input type="number" name="cw.cl" min="1" max="40" value="${esc(recall("cl", ""))}" placeholder="${H("minimum")}">${hint("blank: the lowest that can cast it")}</div>
       <div class="form-group" data-cw="book">${L("Spells")}<select name="cw.bookMode">${opt("listed", t("The spells I list"), recall("bookMode", "listed"))}${opt("random", t("Random spells"), recall("bookMode", "listed"))}</select></div>
@@ -109,7 +114,7 @@ export class CuriosWorkshop {
         // 1.14.9.32: the special purpose of an intelligent specific item
         if (k === "intelPurpose" || k === "intelPurposeText") { x.style.display = m === "item" && el("intel")?.value === "on" && (k === "intelPurpose" || el("ipurpose")?.value !== "none") ? "" : "none"; return; }
         if (k === "potionCap" || k === "wandCap" || k === "caps") { x.style.display = (k === "potionCap" ? potionCap : k === "wandCap" ? wandCap : potionCap || wandCap) ? "" : "none"; return; }
-        x.style.display = (k === "spells" && spelly) || (k === "list" && (m === "scroll" || m === "master")) || (k === "cl" && spelly && m !== "book") || (k === "crystal" && m === "crystal") || (k === "crown" && m === "psicrown")
+        x.style.display = (k === "spells" && spelly) || (k === "each" && SINGLE.includes(m)) || (k === "list" && (m === "scroll" || m === "master")) || (k === "cl" && spelly && m !== "book") || (k === "crystal" && m === "crystal") || (k === "crown" && m === "psicrown")
           || (k === "light" && (m === "item" || (m === "random" && !["magic:potion", "magic:scroll", "magic:wand"].includes(el("cat")?.value)))) || (k === "book" && m === "book") || (k === "bookRandom" && m === "book" && el("bookMode")?.value === "random") || (k === "item" && m === "item") || (k === "random" && m === "random") ? "" : "none";
       });
       const lab = section.querySelector("[data-cw-label]");
@@ -143,7 +148,7 @@ export class CuriosWorkshop {
       state: () => {
         const m = el2("make").value, custom = m === "psicrown" && el2("crown")?.value === "custom";
         const kind = custom ? "powerstone" : m === "book" ? "book" : ({ master: "scroll", pmaster: "powerstone" }[m] ?? m);
-        return { kind, list: el2("list")?.value || null, cls: el2("cls")?.value, many: ["master", "pmaster", "book"].includes(m) || custom, cl: !custom && m !== "book", gm: true, force: !!el2("force")?.checked };
+        return { kind, list: el2("list")?.value || null, cls: el2("cls")?.value, many: ["master", "pmaster", "book"].includes(m) || custom || (SINGLE.includes(m) && !!el2("each")?.checked), cl: !custom && m !== "book", gm: true, force: !!el2("force")?.checked };
       },
       // Filtering a spellbook's spells by a class sets the Spellbook class
       onClass: (c) => { const box = el2("cls"); if (box && box.value !== c) { box.value = c; box.dispatchEvent(new Event("change", { bubbles: true })); } },
@@ -157,7 +162,8 @@ export class CuriosWorkshop {
     return { make: v("make"), lines, list: v("list") || null, cl: Number(v("cl")) || null, cls: v("cls").trim() || "Wizard", item: v("item").trim(),
       bookMode: v("bookMode") || "listed", bookMax: Math.max(0, Math.min(9, Number(v("bookMax")) || 0)), bookCount: Math.max(1, Math.min(100, Number(v("bookCount")) || 1)),
       pp: Number(v("pp")) || 1, charged: !!section.querySelector('[name="cw.charged"]')?.checked, crown: v("crown") || "Dominator",
-      cat: v("cat"), grade: v("grade") || "medium", force: !!section.querySelector('[name="cw.force"]')?.checked, light: v("light") || "settings", intel: v("intel") || "settings", ipurpose: v("ipurpose") || "rule", ipurposeText: v("ipurposeText") || "", count: Math.max(1, Math.min(20, Number(v("count")) || 1)), unid: !!section.querySelector('[name="cw.unid"]')?.checked };
+      cat: v("cat"), grade: v("grade") || "medium", force: !!section.querySelector('[name="cw.force"]')?.checked, light: v("light") || "settings", intel: v("intel") || "settings", ipurpose: v("ipurpose") || "rule", ipurposeText: v("ipurposeText") || "", count: Math.max(1, Math.min(20, Number(v("count")) || 1)), unid: !!section.querySelector('[name="cw.unid"]')?.checked,
+      each: !!section.querySelector('[name="cw.each"]')?.checked };
   }
 
   /** Check the spells as they are typed: found, level, rules. */
@@ -282,11 +288,13 @@ export class CuriosWorkshop {
     const section = ctx.section ?? form;
     const f = this.read(section);
     const entries = [];
-    for (let i = 0; i < f.count; i++) entries.push(await this.makeOne(f));
+    // One for each spell (1.14.9.37): every line its own item, How many of each
+    const each = f.each && SINGLE.includes(f.make) && f.lines.length > 1;
+    for (const lines of each ? f.lines.map((l) => [l]) : [f.lines]) for (let i = 0; i < f.count; i++) entries.push(await this.makeOne({ ...f, lines }));
     // Treasure Generator 9.96: an SRD curse when the GM asks for one
     const cursed = section.querySelector?.('[name="cw.cursed"]')?.value ?? "none";
     const made = (await T()?.curseEntries?.(entries, cursed)) ?? entries;
-    return { entries: made, note: f.count > 1 ? t("{n} items from the Workshop", { n: f.count }) : "" };
+    return { entries: made, note: entries.length > 1 ? t("{n} items from the Workshop", { n: entries.length }) : "" };
   }
 }
 
@@ -330,6 +338,7 @@ function registerWorkshopTour(hub) {
       { id: "spells", field: "cw.spells", before: make("potion"), title: /*t*/"Spells", content: [/*t*/"The spells (or powers).", /*t*/"One per line. Add @ and a caster level to raise it: Fireball @10", /*t*/"A scroll or power stone with several can hold many."] },
       { id: "picker", sel: "fieldset.cu-picker", before: make("potion"), title: /*t*/"Spell picker", content: /*t*/"Search your spell sources by name, class list and level, add metamagic, and click a spell to add it to the box above." },
       { id: "cl", field: "cw.cl", before: make("potion"), title: /*t*/"Caster level", content: /*t*/"Blank: the lowest caster level that can cast the spell. A higher one raises the price, as in the SRD." },
+      { id: "each", field: "cw.each", before: make("scroll"), title: /*t*/"One for each spell", content: /*t*/"For potions, single-spell scrolls, wands, tattoos, power stones and dorjes: tick it to list several spells and get a separate item for each (How many: of each). For one scroll that holds several spells, choose Scroll (several spells) instead." },
       { id: "list", field: "cw.list", before: make("scroll"), title: /*t*/"Scroll type", content: /*t*/"Arcane or divine, or by the spell's own lists." },
       { id: "book", field: "cw.bookMode", before: make("book"), title: /*t*/"Spellbook", content: /*t*/"A spellbook holds the spells you list, or random spells up to a highest level. Its spells go in the owner's spellbook for the class you name." },
       { id: "item", field: "cw.item", before: make("item"), title: /*t*/"Item", content: /*t*/"Type to search the rings, rods, staffs and wondrous items in your item sources." },

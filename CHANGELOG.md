@@ -1,4 +1,13 @@
 # Axecleft's Curios — changelog
+## 1.14.9.37
+
+- **One for each spell** (Workshop; suggested by Seph): for potions, single-spell scrolls, wands, psionic tattoos, power stones and dorjes, tick **One for each spell or power listed** to list several spells and get a separate item for each (How many applies to each one).
+- **Money changers** (Merchant Generator 7.99, shop sheet 1.44; suggested by Seph): a merchant can change coins for the players: any currency it takes, at its own rate, less a fee, set in its sheet's GM settings. The new **Money changer** shop type has no stock and only changes money (5% fee; it never runs out of coins).
+- **Shop name** (Merchant Generator 7.99; suggested by Seph): the Merchant tab has a Shop name field beside Name. Leave it blank for a random name that fits the shop; the dice button rolls both.
+- Shop sheet 1.43: the Pick a pocket and haggling buttons show the Trading as character's skill bonus (Sleight of Hand, Diplomacy, Intimidate, Bluff).
+- D35E 3.2.0: the new *Legacy Powers (3.0)* compendium (retired 3.0 powers) is no longer used as a source of psionic powers.
+- D35E 3.1.3 and later: an **intelligent item's languages** are written as D35E's language tags (Common, plus "n more (the GM's choice)").
+
 ## 1.14.9.35
 
 - **Common Buffs curses no longer deafen.** All 60 curses in the Common Buffs compendium carried a leftover "Deafend" / "Remove Deafend" special action from the template they were built on, so turning one on made its bearer deaf. Both are removed. Curses already copied into a world or onto an actor keep the old actions: drag them in again from the compendium, or delete the two special actions on the buff's Advanced tab. Reported by Gilgalad.
